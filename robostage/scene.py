@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import mujoco
+import numpy as np
 
 from vlnce_eval.g1.planner import DEFAULT_HEIGHT_M
 from vlnce_eval.g1.physics import (
@@ -55,6 +56,26 @@ def g1_spec() -> mujoco.MjSpec:
         name="head", pos=[0.0835, -0.0275, 0.4802], fovy=math.degrees(2 * math.atan(360 / 642.44)))
     head.alt.type = mujoco.mjtOrientation.mjORIENTATION_XYAXES
     head.alt.xyaxes = [-0.01162, -0.99981, 0.01590, 0.41465, 0.00965, 0.90993]  # optical x, -optical y
+    # Manipulation cameras (robostage_xpolicylab), 640x480. ego: the G1's stock head D435 where
+    # Unitree's g1_29dof URDF (this model's revision) mounts it, d435_joint on torso_link pitched
+    # 0.8308 rad = 47.6 deg down, so it sees the hands and a table; fy 615 px, a D435i colour profile
+    # at 640x480 (units vary). {left,right}_wrist: D405-like wrist cameras (fovy 58 deg, the D405's
+    # vertical FOV per Intel). Their mount is ASSUMED, not measured: 6 cm off the wrist on the wrist
+    # link's +z side, looking along the fingers, tilted 30 deg back toward the wrist and 25 deg
+    # toward the palm side, so in a two-palm grasp they see the hand and the object.
+    for side, sy in (("left", -1), ("right", 1)):
+        pitch, toe = math.radians(30), math.radians(25)
+        f = np.array([math.cos(pitch) * math.cos(toe), sy * math.cos(pitch) * math.sin(toe), -math.sin(pitch)])
+        r = np.cross(f, [0, 0, 1])
+        r /= np.linalg.norm(r)
+        cam = spec.body(f"{side}_wrist_yaw_link").add_camera(name=f"{side}_wrist", pos=[0.04, 0, 0.06], fovy=58)
+        cam.alt.type = mujoco.mjtOrientation.mjORIENTATION_XYAXES
+        cam.alt.xyaxes = [*r, *np.cross(r, f)]
+    p = 0.8307767239493009
+    ego = spec.body("torso_link").add_camera(name="ego", pos=[0.0576235, 0.01753, 0.41987],
+                                             fovy=math.degrees(2 * math.atan(240 / 615)))
+    ego.alt.type = mujoco.mjtOrientation.mjORIENTATION_XYAXES
+    ego.alt.xyaxes = [0, -1, 0, math.sin(p), 0, math.cos(p)]  # image right = -link y, image up = link z
     return spec
 
 

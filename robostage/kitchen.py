@@ -88,16 +88,16 @@ def parcel_name(i):
     return "parcel" if i == 0 else f"parcel{i + 1}"
 
 
-def _add_parcel(spec, x, y, yaw, name="parcel"):
-    """A free cardboard box (0.4 kg) with packing tape."""
-    hx, hy, hz = PARCEL_HALF
-    b = spec.worldbody.add_body(name=name, pos=[x, y, hz + 0.002], quat=[math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
+def _add_parcel(spec, x, y, yaw, name="parcel", half=PARCEL_HALF, z=0.0, com_z=PARCEL_COM_Z):
+    """A free cardboard box (0.4 kg) with packing tape, its bottom at height ``z``."""
+    hx, hy, hz = half
+    b = spec.worldbody.add_body(name=name, pos=[x, y, z + hz + 0.002], quat=[math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
     b.add_freejoint(name=f"{name}_joint")
     m = 0.4  # explicit: RoboCasa's compiler takes inertia from group-0 geoms only, this one is group 1
     # Groceries settle at the bottom: centre of mass 0.13 m above the floor, not mid-height. The box
     # then tips at 35 degrees of lean instead of 20; in runs m3/m4 a knee bump in the squat rocked
     # the mid-height-CoM box past 20 degrees and it fell over.
-    b.explicitinertial, b.mass, b.ipos, b.iquat = True, m, [0, 0, PARCEL_COM_Z - hz], [1, 0, 0, 0]
+    b.explicitinertial, b.mass, b.ipos, b.iquat = True, m, [0, 0, com_z - hz], [1, 0, 0, 0]
     b.inertia = [m / 3 * (hy**2 + hz**2), m / 3 * (hx**2 + hz**2), m / 3 * (hx**2 + hy**2)]
     b.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_BOX, size=[hx, hy, hz],
                rgba=[0.56, 0.38, 0.22, 1], friction=[1.0, 0.1, 0.001], condim=4,  # cardboard; palm pads are 1.5

@@ -21,6 +21,7 @@ g1 = "robostage.scene:attach_g1"
 [project.entry-points."robostage.stages"]
 kitchen = "robostage.kitchen:build"
 floor = "robostage.floor:build"
+table = "robostage.floor:table"
 
 [project.entry-points."robostage.controllers"]
 sonic = "robostage.body:G1Body"
