@@ -75,7 +75,10 @@ def policy_cfg(robot, name):
         except Exception:  # noqa: BLE001  some configs need real-robot packages
             continue
         for p in [getattr(cfg, "policy", None), *getattr(cfg, "policies", [])]:
-            if cfg.robot == robot and getattr(p, "policy_name", None) == name:
+            # skip a copy that reads its motion from a controller (g1_beyondmimic_with_ctrl's Dance_wose
+            # sorts first and needs a BeyondMimicCtrl the run does not have)
+            if cfg.robot == robot and getattr(p, "policy_name", None) == name and \
+                    getattr(p, "use_motion_from_model", True) is not False:
                 return p
     raise KeyError(f"no RoboJuDo config for {robot} uses a policy named {name!r}")
 
