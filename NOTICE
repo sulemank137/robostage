@@ -1,0 +1,13 @@
+g1-kitchen
+Copyright 2026 the g1-kitchen authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository contains only its own code. It downloads, and never redistributes:
+- NVIDIA Alpamayo 2 Edge for Robotics (code Apache-2.0; weights under the NVIDIA OneWay
+  Noncommercial License, non-commercial and academic research use only)
+- NVIDIA GEAR-SONIC / GR00T-WholeBodyControl (code Apache-2.0; weights under the NVIDIA Open
+  Model License), including the Unitree G1 MJCF model it ships
+- RoboCasa (code MIT; kitchen assets CC BY 4.0, credit: RoboCasa, UT Austin) and robosuite (MIT)
+- MuJoCo (Apache-2.0)
+Claude is reached through the Anthropic API under Anthropic's terms.

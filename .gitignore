@@ -1,0 +1,10 @@
+__pycache__/
+*.log
+runs/
+videos/
+video/
+third_party/
+.work/
+*.mp4
+*.wav
+scripts_flat_test.py
