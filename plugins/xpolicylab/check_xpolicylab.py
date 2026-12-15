@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     frames = [decode_image_bit(ep["vision"][k]["colors"][0]) for k in ("cam_head", "cam_left_wrist", "cam_right_wrist")]
     frame = frames[0]
     assert state.shape == action.shape == (240, 16) and all(f.shape == (480, 640, 3) for f in frames), (state.shape, frame.shape)
+    assert ep["_attrs"]["sim"] == 1, ep["_attrs"]  # a boolean: ACT's loader rejects anything else
     rp = replay(path)
     assert abs(rp["lift_m"] - rp["recorded_lift_m"]) < 0.005 and rp["lift_m"] >= 0.06, rp
 print("OK record", {"state": state.shape, "frame": frame.shape, "recorded_lift_m": rp["recorded_lift_m"],

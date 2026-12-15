@@ -195,7 +195,7 @@ class G1Env:
                 f[f"state/{k}s"] = np.stack([o["state"][k] for o in obs])
                 f[f"action/{k}s"] = np.stack([a[k] for _, a in self.rec])
             f["state/mobile/base_poses"] = np.stack([o["state"]["mobile"]["base_pose"] for o in obs])
-            f.attrs.update({"sim": "robostage", "robot": ROBOT, **attrs})
+            f.attrs.update({"sim": True, "simulator": "robostage", "robot": ROBOT, **attrs})  # sim: bool, ACT reads it
 
 
 def make_body(stage="floor", start=(0.0, 0.0, 0.0), **stage_kw):
