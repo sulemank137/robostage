@@ -1,8 +1,18 @@
 # RoboStage
 
-A humanoid simulation playground in MuJoCo. Robots, stages, controllers, navigators, skills and the
-orchestrator are plugins: install a package that declares them and RoboStage can use them.
-Claude orchestrates: it plans a task and hands each step to the model built for it.
+A task harness for humanoid robots, in MuJoCo simulation. A frontier model plans and checks; faster
+models move the body. In the kitchen mission Claude turns one sentence into a plan and hands each
+step to the model built for it: NVIDIA Alpamayo 2 navigates, NVIDIA GEAR-SONIC drives the whole body
+(29 joint targets at 50 Hz) and a grasp skill picks up and sets down. In run m6 a Claude decision
+took 4.0 s (median of 24), far too slow to drive the joints itself.
+
+Most of the work is the harness around the models. Action tools are refused until there is a plan,
+and a refusal says why. Every tool returns the head-camera image and a localization line, a holding
+check runs after every move with a box, and a failed pick stands the robot back up. Most of these
+rules came from a run that failed ([the runs](docs/kitchen_mission.md#the-runs-behind-the-video)).
+
+Robots, stages, controllers, navigators, skills and the orchestrator are plugins: install a package
+that declares them and RoboStage can use them.
 
 ![The G1 sets the second grocery box down beside the first, in front of the fridge](docs/kitchen_m6.webp)
 
