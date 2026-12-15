@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robostage-robojudo"
+version = "0.1.0"
+description = "RoboStage plugin: RoboJuDo's humanoids and whole-body policies on any RoboStage stage"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+# RoboJuDo itself is not on PyPI and is never bundled: install it from its own repo (README).
+dependencies = ["robostage", "mujoco"]
+
+[tool.setuptools]
+py-modules = ["robostage_robojudo"]
+
+[project.entry-points."robostage.robots"]
+robojudo_g1 = "robostage_robojudo:attach_g1"
+robojudo_h1 = "robostage_robojudo:attach_h1"
+
+[project.entry-points."robostage.controllers"]
+robojudo = "robostage_robojudo:run"

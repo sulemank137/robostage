@@ -5,13 +5,13 @@ orchestrator are plugins: install a package that declares them and RoboStage can
 Claude orchestrates: it plans a task and hands each step to the model built for it.
 
 ```bash
-python -m robostage.registry      # what is installed
+python -m robostage.registry      # what is installed (here with the RoboJuDo plugin below)
 ```
 
 ```
-robots        g1 (robostage.scene:attach_g1)
-stages        kitchen (robostage.kitchen:build)
-controllers   sonic (robostage.body:G1Body)
+robots        g1 (robostage.scene:attach_g1)  robojudo_g1 (robostage_robojudo:attach_g1)  robojudo_h1 (robostage_robojudo:attach_h1)
+stages        floor (robostage.floor:build)  kitchen (robostage.kitchen:build)
+controllers   robojudo (robostage_robojudo:run)  sonic (robostage.body:G1Body)
 navigators    alpamayo (robostage.nav:Navigator)
 skills        grasp (robostage.skills)
 orchestrators claude (robostage.agent:run)
@@ -21,10 +21,56 @@ A plugin package adds its own entry points under the same groups in its `pyproje
 example `[project.entry-points."robostage.stages"]` / `dance_floor = "my_package.stage:build"`;
 `robostage.registry.load("stages", "dance_floor")` returns it.
 
-Planned, in this order: a [RoboJuDo](https://github.com/HansZ8/RoboJuDo) plugin (swap the humanoid;
-run BeyondMimic, ASAP, TWIST and ProtoMotions policies), a dance stage, a skill-building pipeline
-(motion clip -> retarget -> BeyondMimic training -> a new skill), and Claude calling any installed
-skill. Today the one stage is the kitchen below, with the G1.
+Stages today: `floor` (empty, any robot) and `kitchen` (the mission below, SONIC's G1). Planned,
+in this order: a dance stage, a skill-building pipeline (motion clip -> retarget -> BeyondMimic
+training -> a new skill), and Claude calling any installed skill.
+
+## RoboJuDo plugin: other humanoids, whole-body policies
+
+`plugins/robojudo` is a separate package (`robostage-robojudo`) and the worked example of a plugin.
+It runs the robots and policies of [RoboJuDo](https://github.com/HansZ8/RoboJuDo) on a RoboStage
+stage, offscreen, and writes a video. Its environment is RoboJuDo's own MuJoCo environment (same PD
+loop and physics) on the stage's model instead of the robot file, without the viewer window: the
+same 6 s jump run gave the same lowest pelvis height, 0.084 m, either way. RoboJuDo is not vendored;
+install it from its repo.
+
+```bash
+git clone https://github.com/HansZ8/RoboJuDo third_party/RoboJuDo
+pip install -e third_party/RoboJuDo
+(cd third_party/RoboJuDo && git submodule update --init third_party/mujoco_viewer && python submodule_install.py)
+pip install --no-deps -e plugins/robojudo
+
+python -m robostage_robojudo --list                      # RoboJuDo configs: one robot + one policy each
+MUJOCO_GL=egl python -m robostage_robojudo g1_beyondmimic --policy Dance_wose --seconds 40 --out runs/robojudo/dance.mp4
+MUJOCO_GL=egl python -m robostage_robojudo h1 --seconds 10                       # swap the humanoid
+MUJOCO_GL=egl python -m robostage_robojudo g1_protomotions_tracker \
+    --set motion_path=$PWD/third_party/RoboJuDo/assets/motions/g1/g1_bones_seed_mini.pt --set motion_index=1
+MUJOCO_GL=egl python plugins/robojudo/check_robojudo.py  # G1 jump clip to the end + H1 stand, ~1 min
+```
+
+`--policy` picks another model of the same family by name and takes its settings (state estimator
+or not, clip length) from whichever RoboJuDo config uses it. A run stops when its motion clip ends:
+after a clip RoboJuDo blends back to the clip's first pose over 5 s, and the G1 fell 2-4 s into
+that blend after Jump, Violin and Waltz (after Jump also with RoboJuDo's own G1 model file).
+
+What ran on the floor stage (12/15, CPU, ~200 policy steps a second offscreen):
+
+| Config | Robot | Policy | Result |
+|---|---|---|---|
+| `g1_beyondmimic --policy Dance_wose` | G1 | BeyondMimic | 40 s (the clip has no set end), lowest pelvis 0.58 m |
+| `g1_beyondmimic --policy Waltz` | G1 | BeyondMimic | clip played to its end, 17.0 s, lowest pelvis 0.75 m |
+| `g1_beyondmimic --policy Violin` | G1 | BeyondMimic | 10.0 s, 0.78 m |
+| `g1_beyondmimic` (Jump_wose) | G1 | BeyondMimic | 2.8 s, 0.72 m |
+| `g1_asap` | G1 | ASAP | 4.0 s, 0.56 m |
+| `g1_protomotions_tracker`, motion 1 | G1 | ProtoMotions tracker | 8.7 s, 0.72 m |
+| `g1` | G1 | Unitree locomotion, standing (no joystick here) | 10 s, 0.76 m |
+| `h1` | H1 | Unitree locomotion, standing | 10 s, 1.00 m |
+
+Not running yet: `g1_twist` (RoboJuDo feeds TWIST from a live teleop stream over redis, not a
+clip), and `g1_h2h`, `h1_h2h`, `g1_kungfubot2` (they need RoboJuDo's optional `phc` submodule,
+whose licence GitHub cannot identify; not installed until it is checked). RoboJuDo lists a Fourier
+GR1T1 too, but its repo ships no GR1 model file. The plugin's environment needs the robot to be
+the stage's only jointed body, so it runs on `floor`, not yet in the kitchen with its boxes.
 
 ## The kitchen mission: Claude orchestrates, NVIDIA models do the work
 
@@ -229,5 +275,8 @@ its own licence.
 | MuJoCo | Apache-2.0 |
 | Unitree G1 MJCF + meshes | loaded from your GR00T-WholeBodyControl checkout (`gear_sonic_deploy/g1`), not included here. Unitree's own G1 model repos (unitree_mujoco, unitree_ros) are BSD-3-Clause; SONIC's notices do not list the file separately. |
 | Claude | Anthropic API, Anthropic commercial terms |
+| RoboJuDo (optional plugin, installed separately) | CC BY 4.0 (its LICENSE file; the README badge reads CC BY 4.0 but links to CC BY-NC 4.0) |
+| Policy and motion files shipped inside RoboJuDo | no per-file licence. Code they come from: BeyondMimic MIT, ASAP MIT, ProtoMotions Apache-2.0, Unitree rl_gym BSD-3-Clause. Not redistributed here; check their sources before any commercial use |
+| mujoco-python-viewer (installed by RoboJuDo) | BSD-2-Clause |
 
 Because of the Alpamayo weights licence, this demo is for non-commercial research use.
