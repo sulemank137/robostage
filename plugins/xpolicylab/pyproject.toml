@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robostage-xpolicylab"
+version = "0.1.0"
+description = "RoboStage plugin: run XPolicyLab policy servers (VLAs and other manipulation policies) on RoboStage's G1"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+# XPolicyLab itself is not on PyPI and is never bundled: clone it from its own repo (README).
+# These are its client-side dependencies (its pyproject.toml).
+dependencies = ["robostage", "mujoco", "numpy", "pyyaml", "opencv-python-headless", "h5py", "websockets>=14",
+                "msgpack>=1.0.8", "msgpack-numpy>=0.4.8", "pydantic>=2.5"]
+
+[tool.setuptools]
+py-modules = ["robostage_xpolicylab"]
+
+[project.entry-points."robostage.skills"]
+xpolicylab = "robostage_xpolicylab:run"

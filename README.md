@@ -5,7 +5,7 @@ orchestrator are plugins: install a package that declares them and RoboStage can
 Claude orchestrates: it plans a task and hands each step to the model built for it.
 
 ```bash
-python -m robostage.registry      # what is installed (here with the RoboJuDo plugin below)
+python -m robostage.registry      # what is installed (here with the RoboJuDo and XPolicyLab plugins below)
 ```
 
 ```
@@ -13,7 +13,7 @@ robots        g1 (robostage.scene:attach_g1)  robojudo_g1 (robostage_robojudo:at
 stages        floor (robostage.floor:build)  kitchen (robostage.kitchen:build)
 controllers   robojudo (robostage_robojudo:run)  sonic (robostage.body:G1Body)
 navigators    alpamayo (robostage.nav:Navigator)
-skills        grasp (robostage.skills)
+skills        grasp (robostage.skills)  xpolicylab (robostage_xpolicylab:run)
 orchestrators claude (robostage.agent:run)
 ```
 
@@ -21,9 +21,11 @@ A plugin package adds its own entry points under the same groups in its `pyproje
 example `[project.entry-points."robostage.stages"]` / `dance_floor = "my_package.stage:build"`;
 `robostage.registry.load("stages", "dance_floor")` returns it.
 
-Stages today: `floor` (empty, any robot) and `kitchen` (the mission below, SONIC's G1). Planned,
-in this order: a dance stage, a skill-building pipeline (motion clip -> retarget -> BeyondMimic
-training -> a new skill), and Claude calling any installed skill.
+Stages today: `floor` (empty, any robot) and `kitchen` (the mission below, SONIC's G1). Planned:
+recording G1 runs in XPolicyLab's data format (to fine-tune its policies for the G1), more
+orchestrators behind the same tools (other frontier and open models), and a real-G1 plugin that
+runs the same task code on the robot for paired sim/real results; then a dance stage and a
+skill-building pipeline (motion clip -> retarget -> BeyondMimic training -> a new skill).
 
 ## RoboJuDo plugin: other humanoids, whole-body policies
 
@@ -71,6 +73,41 @@ clip), and `g1_h2h`, `h1_h2h`, `g1_kungfubot2` (they need RoboJuDo's optional `p
 whose licence GitHub cannot identify; not installed until it is checked). RoboJuDo lists a Fourier
 GR1T1 too, but its repo ships no GR1 model file. The plugin's environment needs the robot to be
 the stage's only jointed body, so it runs on `floor`, not yet in the kitchen with its boxes.
+
+## XPolicyLab plugin: VLAs and other manipulation policies on the G1
+
+`plugins/xpolicylab` (`robostage-xpolicylab`) runs policies from
+[XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) on RoboStage's G1. XPolicyLab wraps 50+
+manipulation policies (pi0.5, GR00T N1.7, SmolVLA, OpenVLA-OFT, ...) behind one websocket policy
+server and is the policy side of the [RoboDojo](https://github.com/RoboDojo-Benchmark/RoboDojo)
+benchmark. RoboStage is the environment side of the same protocol: each policy's own
+`deploy.eval_one_episode` runs the episode against `G1Env`, as it does against RoboDojo's simulator.
+
+- Observation: the G1 head camera (RGB, the real D455 pose) and both arms' 7 joint angles, in
+  XPolicyLab's standard format. This G1 has no fingers, so the gripper values are placeholders.
+- Action: 14 arm joint targets per 30 Hz step (`joint` actions; `ee` poses are not wired yet).
+  SONIC keeps the legs balancing while the arms follow the targets, rate-limited to 2 rad/s.
+- XPolicyLab's checkpoints are trained on arms (Piper, ARX X5, Franka, ...), not on the G1. The
+  plugin runs any of them on the G1 and is the path to fine-tune them on G1 data; it does not make
+  an arm checkpoint work on a humanoid.
+
+XPolicyLab is not vendored. It looks up robots in an `env_cfg/` folder next to its checkout; the
+plugin links its own there (`robostage_g1`: 2 arms x 7 joints, 1 gripper value each) and leaves an
+existing one (a RoboDojo workspace) alone, asking you to add the entry.
+
+```bash
+git clone --depth 1 https://github.com/XPolicyLab/XPolicyLab third_party/XPolicyLab
+pip install --no-deps -e plugins/xpolicylab && pip install "websockets>=14" msgpack msgpack-numpy pydantic h5py
+
+python -m robostage_xpolicylab serve demo_policy --port 8765      # a policy server; --python <its env's python>
+MUJOCO_GL=egl python -m robostage_xpolicylab run demo_policy --url ws://localhost:8765 \
+    --instruction "hold both arms down" --seconds 5 --out runs/xpolicylab/demo.mp4
+MUJOCO_GL=egl python plugins/xpolicylab/check_xpolicylab.py      # end to end with demo_policy, ~1 min
+```
+
+The check (12/15): XPolicyLab's `demo_policy` server answers each observation with zero joint
+targets in 2-step chunks; over 3 s the G1 sent 90 observations, got 45 action chunks, stayed up
+(pelvis 0.786 m) and its arms reached the targets.
 
 ## The kitchen mission: Claude orchestrates, NVIDIA models do the work
 
@@ -278,5 +315,7 @@ its own licence.
 | RoboJuDo (optional plugin, installed separately) | CC BY 4.0 (its LICENSE file; the README badge reads CC BY 4.0 but links to CC BY-NC 4.0) |
 | Policy and motion files shipped inside RoboJuDo | no per-file licence. Code they come from: BeyondMimic MIT, ASAP MIT, ProtoMotions Apache-2.0, Unitree rl_gym BSD-3-Clause. Not redistributed here; check their sources before any commercial use |
 | mujoco-python-viewer (installed by RoboJuDo) | BSD-2-Clause |
+| XPolicyLab (optional plugin, installed separately) | Apache-2.0 (its LICENSE file) |
+| Policies served through XPolicyLab | each policy's own upstream code and checkpoint licence, which differ; check each before use |
 
 Because of the Alpamayo weights licence, this demo is for non-commercial research use.

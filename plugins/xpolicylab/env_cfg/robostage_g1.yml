@@ -1,0 +1,4 @@
+# XPolicyLab env config for RoboStage's G1 (read by XPolicyLab.utils.process_data on the policy server)
+config:
+  robot: robostage_g1
+  sim: robostage
