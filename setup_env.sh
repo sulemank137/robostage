@@ -14,4 +14,4 @@ pip install -e robosuite -e robocasa
 pip install onnxruntime==1.19.2 anthropic
 pip install --no-deps -e ..                      # robostage itself: registers the built-in plugins
 pip install --no-deps -e alpamayo2-edge-robotics/evaluation/VLN-CE
-python -c "import robosuite, robocasa, mujoco; print('OK robosuite', robosuite.__version__, 'mujoco', mujoco.__version__)"
+python -c "import robosuite, robocasa, mujoco, vlnce_eval, robostage; print('OK mujoco', mujoco.__version__)"  # robosuite at this commit has no __version__

@@ -45,10 +45,11 @@ pip install --no-deps -e plugins/robojudo
 
 python -m robostage_robojudo --list                      # RoboJuDo configs: one robot + one policy each
 MUJOCO_GL=egl python -m robostage_robojudo g1_beyondmimic --policy Dance_wose --seconds 40 --out runs/robojudo/dance.mp4
+MUJOCO_GL=egl python -m robostage_robojudo g1_asap_loco --walk 1.0,0 --seconds 14  # stick FORWARD,TURN held
 MUJOCO_GL=egl python -m robostage_robojudo h1 --seconds 10                       # swap the humanoid
 MUJOCO_GL=egl python -m robostage_robojudo g1_protomotions_tracker \
     --set motion_path=$PWD/third_party/RoboJuDo/assets/motions/g1/g1_bones_seed_mini.pt --set motion_index=1
-MUJOCO_GL=egl python plugins/robojudo/check_robojudo.py  # G1 jump clip to the end + H1 stand, ~1 min
+MUJOCO_GL=egl python plugins/robojudo/check_robojudo.py  # G1 jump clip to the end, ASAP walk, H1 stand, ~1 min
 ```
 
 `--policy` picks another model of the same family by name and takes its settings (state estimator
@@ -65,8 +66,9 @@ What ran on the floor stage (12/15, CPU, ~200 policy steps a second offscreen):
 | `g1_beyondmimic --policy Violin` | G1 | BeyondMimic | 10.0 s, 0.78 m |
 | `g1_beyondmimic` (Jump_wose) | G1 | BeyondMimic | 2.8 s, 0.72 m |
 | `g1_asap` | G1 | ASAP | 4.0 s, 0.56 m |
+| `g1_asap_loco --walk 1.0,0` | G1 | ASAP locomotion, scripted joystick | 14 s, 3.9 m forward, 0.70 m |
 | `g1_protomotions_tracker`, motion 1 | G1 | ProtoMotions tracker | 8.7 s, 0.72 m |
-| `g1` | G1 | Unitree locomotion, standing (no joystick here) | 10 s, 0.76 m |
+| `g1` | G1 | Unitree locomotion, standing (not tried with `--walk`) | 10 s, 0.76 m |
 | `h1` | H1 | Unitree locomotion, standing | 10 s, 1.00 m |
 
 Not running yet: `g1_twist` (RoboJuDo feeds TWIST from a live teleop stream over redis, not a
@@ -187,6 +189,11 @@ tells Claude when that happens.
 Python 3.11 env for the simulation, plus Alpamayo's own Python 3.12 env (its pins conflict with
 RoboCasa's). `setup_env.sh` clones robosuite, RoboCasa and Alpamayo at the commits this was built
 on:
+
+`pip install -e .` on its own is not enough: the G1 body is built on `vlnce_eval`, the evaluation
+package inside the Alpamayo checkout, and the script installs it. MuJoCo is pinned to 3.3.1, the
+version every number here was measured on (4.x fails at the floor stage's lights). Checked 12/15
+from a clean clone into a new conda env: the script takes about 2 minutes and `check_pick.py` passes.
 
 ```bash
 ./setup_env.sh                                   # conda env robostage
@@ -351,7 +358,7 @@ its own licence.
 | Unitree G1 MJCF + meshes | loaded from your GR00T-WholeBodyControl checkout (`gear_sonic_deploy/g1`), not included here. Unitree's own G1 model repos (unitree_mujoco, unitree_ros) are BSD-3-Clause; SONIC's notices do not list the file separately. The head D435 mount pose (`g1/ego`) is copied from Unitree's `g1_29dof.urdf` (BSD-3-Clause). |
 | Claude | Anthropic API, Anthropic commercial terms |
 | RoboJuDo (optional plugin, installed separately) | CC BY 4.0 (its LICENSE file; the README badge reads CC BY 4.0 but links to CC BY-NC 4.0) |
-| Policy and motion files shipped inside RoboJuDo | no per-file licence. Code they come from: BeyondMimic MIT, ASAP MIT, ProtoMotions Apache-2.0, Unitree rl_gym BSD-3-Clause. Not redistributed here; check their sources before any commercial use |
+| Policy and motion files shipped inside RoboJuDo | no per-file licence. Code they come from: BeyondMimic MIT, ASAP MIT, ProtoMotions Apache-2.0, Unitree rl_gym BSD-3-Clause. Checked 12/15: the ASAP locomotion model (`model_6600.onnx`) is the same file as in the ASAP repo (MIT); the Unitree `policy_lstm_1.pt` is not the file Unitree publishes in unitree_rl_gym, so its origin is unconfirmed; the BeyondMimic `Dance_wose` clip tracks a LAFAN1 motion (Ubisoft La Forge, CC BY-NC-ND 4.0: non-commercial, no derivatives). Not redistributed here; check each source before any commercial use |
 | mujoco-python-viewer (installed by RoboJuDo) | BSD-2-Clause |
 | XPolicyLab (optional plugin, installed separately) | Apache-2.0 (its LICENSE file) |
 | Policies served through XPolicyLab | each policy's own upstream code and checkpoint licence, which differ; check each before use |

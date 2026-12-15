@@ -4,6 +4,7 @@ stage, rendered offscreen to a video. RoboJuDo and its model files are installed
 bundled here.
 
     MUJOCO_GL=egl python -m robostage_robojudo g1_beyondmimic --policy Dance_wose --seconds 20
+    MUJOCO_GL=egl python -m robostage_robojudo g1_asap_loco --walk 1.0,0 --seconds 14   # ASAP walks forward
     python -m robostage_robojudo --list          # RoboJuDo configs: one robot + one policy each
 """
 import argparse
@@ -83,12 +84,15 @@ def policy_cfg(robot, name):
     raise KeyError(f"no RoboJuDo config for {robot} uses a policy named {name!r}")
 
 
-def run(config, stage="floor", policy=None, seconds=20.0, out="runs/robojudo.mp4", size="960x540", policy_set=None):
+def run(config, stage="floor", policy=None, seconds=20.0, out="runs/robojudo.mp4", size="960x540", policy_set=None,
+        walk=None):
     """Run a RoboJuDo config (robot + policy) on a stage for ``seconds`` or until its motion clip
     ends; write the video to ``out``.
     policy: another policy model by name (e.g. a BeyondMimic clip: Dance_wose, Waltz, Violin), with
     the settings RoboJuDo's own configs give it. policy_set: policy fields to override, e.g.
-    {"motion_path": ..., "motion_index": 3} for the ProtoMotions tracker."""
+    {"motion_path": ..., "motion_index": 3} for the ProtoMotions tracker. walk: (forward, turn) stick
+    values in -1..1 held for the whole run, for the locomotion policies that read a joystick (ASAP: 1 =
+    0.5 m/s); the first step also presses Left, ASAP's stand/walk toggle."""
     cfg = ConfigManager(config_name=config).get_cfg()
     update = {"env": cfg.env.model_copy(update={"env_type": "StageEnv"}),
               "ctrl": [c for c in cfg.ctrl if c.ctrl_type not in ("KeyboardCtrl", "JoystickCtrl")]}  # no person here
@@ -99,6 +103,16 @@ def run(config, stage="floor", policy=None, seconds=20.0, out="runs/robojudo.mp4
     cfg = cfg.model_copy(update=update)
     StageEnv.stage = stage
     pipe = getattr(robojudo.pipeline, cfg.pipeline_type)(cfg=cfg)
+    if walk:  # a scripted joystick in place of a person
+        get, n = pipe.ctrl_manager.get_ctrl_data, [0]
+
+        def scripted(env_data):
+            cd = get(env_data)
+            cd["JoystickCtrl"] = {"axes": {"LeftX": 0.0, "LeftY": walk[0], "RightX": walk[1], "RightY": 0.0},
+                                  "button_event": [{"type": "button", "pressed": True, "name": "Left"}] * (n[0] == 0)}
+            n[0] += 1
+            return cd
+        pipe.ctrl_manager.get_ctrl_data = scripted
     m, d = pipe.env.model, pipe.env.data
     w, h = (int(v) for v in size.split("x"))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +121,7 @@ def run(config, stage="floor", policy=None, seconds=20.0, out="runs/robojudo.mp4
                            stdin=subprocess.PIPE)
     renderer, cam = mujoco.Renderer(m, h, w), mujoco.MjvCamera()
     cam.distance, cam.elevation, cam.azimuth, cam.lookat[:] = 3.2, -12.0, 150.0, d.qpos[:3]
-    z_min, steps = 9.0, 0
+    z_min, steps, xy0 = 9.0, 0, d.qpos[:2].copy()
     inner = pipe._inner_policy() if hasattr(pipe, "_inner_policy") else None
     for steps in range(1, round(seconds * pipe.freq) + 1):
         pipe.step()
@@ -122,7 +136,8 @@ def run(config, stage="floor", policy=None, seconds=20.0, out="runs/robojudo.mp4
         z_min = min(z_min, float(d.qpos[2]))
     enc.stdin.close()
     enc.wait()
-    return {"video": out, "seconds": round(steps / pipe.freq, 2), "pelvis_z_min": round(z_min, 3)}
+    return {"video": out, "seconds": round(steps / pipe.freq, 2), "pelvis_z_min": round(z_min, 3),
+            "moved_m": round(float(((d.qpos[:2] - xy0) ** 2).sum() ** 0.5), 2)}
 
 
 if __name__ == "__main__":
@@ -136,6 +151,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="runs/robojudo.mp4")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override a policy setting, e.g. --set motion_path=/abs/clip.pt --set motion_index=3")
+    ap.add_argument("--walk", default=None, metavar="FORWARD,TURN", help="hold the joystick, e.g. 0.8,0.1")
     a = ap.parse_args()
     sets = dict(kv.split("=", 1) for kv in a.set)
     for k, v in sets.items():
@@ -147,4 +163,5 @@ if __name__ == "__main__":
         from robojudo.config import cfg_registry
         print("\n".join(sorted(cfg_registry.types)))
     else:
-        print(run(a.config, a.stage, a.policy, a.seconds, a.out, a.size, sets))
+        walk = [float(v) for v in a.walk.split(",")] + [0.0] if a.walk else None
+        print(run(a.config, a.stage, a.policy, a.seconds, a.out, a.size, sets, walk))
