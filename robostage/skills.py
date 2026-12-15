@@ -11,8 +11,8 @@ import math
 import mujoco
 import numpy as np
 
-from g1_kitchen.arms import ArmIK, palm_R
-from g1_kitchen.body import ARMS, Cmd, IDLE, SQUAT
+from robostage.arms import ArmIK, palm_R
+from robostage.body import ARMS, Cmd, IDLE, SQUAT
 from vlnce_eval.g1.planner import FRAME_RATE_HZ
 
 ARM_RATE = 2.0  # rad/s cap on the arm reference
@@ -250,6 +250,16 @@ def move_world(hands, cmd, seconds, a, b):
 def pick_box(hands, box_pose, half, yaw, depth=PICK_SQUAT_M):
     """Squat in front of the box (robot already facing it), grip it with both palms, lift it clear
     of the knees, stand up. box_pose() -> (pos, R). Returns the carry pose (heading frame) or None."""
+    carry = _pick_box(hands, box_pose, half, yaw, depth)
+    if carry is None and not hands.body.fallen:
+        # Every failed pick ends standing with the planner's arms. In run m7 a failed grip left the
+        # arms in the reach pose, the torso bent ~35 deg for the rest of the run, the head camera
+        # looked at the floor and a 0.6 m walk back went 1.4 m.
+        let_go(hands)
+    return carry
+
+
+def _pick_box(hands, box_pose, half, yaw, depth):
     raw = box_pose
     box_pose = lambda: (raw()[0], facing(raw()[1], yaw))  # noqa: E731
     squat, stand = Cmd(SQUAT, 0.0, yaw, yaw, depth), Cmd(IDLE, 0.0, yaw, yaw)

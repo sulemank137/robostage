@@ -10,6 +10,7 @@ The pick has little margin (see skills.STAND_OFF_M), so sweep it from other appr
 
 A start with a negative x needs the = form (--start=-0.84,0,0). Head-on, as in the kitchen runs:
     python check_pick.py --box-yaw 90 --start=0.12,-1.9,90
+A failed grip must leave the robot standing with its arms back:  python check_pick.py --fail-grip
 """
 import argparse
 import math
@@ -20,10 +21,10 @@ import mujoco
 import numpy as np
 from vlnce_eval.g1.tracker import SonicTracker
 
-from g1_kitchen.body import G1Body, Planner
-from g1_kitchen.kitchen import PARCEL_HALF, _add_parcel
-from g1_kitchen.scene import attach_g1
-from g1_kitchen.skills import Grip, Hands, approach_pose, holding, pick_box, place_box, step_to
+from robostage.body import G1Body, Planner
+from robostage.kitchen import PARCEL_HALF, _add_parcel
+from robostage.scene import attach_g1
+from robostage.skills import Grip, Hands, approach_pose, holding, pick_box, place_box, step_to
 
 W = Path(os.environ.get("SONIC_WEIGHTS", Path.home() / ".cache/huggingface/hub/models--nvidia--GEAR-SONIC/"
                         "snapshots/6733128a3d8a523b1418b06bca3cdf61c8b0987f"))
@@ -33,6 +34,7 @@ ap.add_argument("--start", default="0.65,-0.28,160", help="robot x,y,yaw_deg (bo
 ap.add_argument("--box-yaw", type=float, default=0.0, help="deg")
 ap.add_argument("--yaw-off", type=float, default=0.0, help="deg added to the heading the pick squats at")
 ap.add_argument("--standoff", type=float, default=None, help="m, overrides skills.STAND_OFF_M")
+ap.add_argument("--fail-grip", action="store_true", help="make the grip fail; checks the robot ends standing, arms back")
 a = ap.parse_args()
 sx0, sy0, sw0 = (float(v) for v in a.start.split(","))
 
@@ -73,7 +75,15 @@ pos, R = pose()
 ax, ay, yaw = approach_pose(pos, R, body.xy_yaw[:2], **({"dist": a.standoff} if a.standoff else {}))
 sx, sy, _ = approach_pose(pos, R, body.xy_yaw[:2], dist=0.65)
 assert body.walk_to(sx, sy, speed=0.3, tol=0.1, timeout_s=15) and body.turn_to(yaw) and step_to(body, ax, ay, yaw)
+if a.fail_grip:
+    hands.grip_ctl.close = lambda: False
 carry = pick_box(hands, pose, np.array(PARCEL_HALF), yaw + math.radians(a.yaw_off))
+if a.fail_grip:  # run m7: the arms stayed in the reach pose after a failed grip
+    tilt = math.degrees(math.acos(data.xmat[model.body("g1/torso_link").id][8]))
+    assert carry is None and body.arms is None and body.qpos[2] > 0.74 and tilt < 10 and not body.fallen, \
+        f"after a failed grip: arms held {body.arms is not None}, pelvis z {body.qpos[2]:.2f}, torso tilt {tilt:.0f} deg"
+    print(f"OK failed grip: standing, arms back, torso tilt {tilt:.0f} deg")
+    raise SystemExit
 assert carry is not None, f"{a.start} off {a.yaw_off:+.0f} standoff {a.standoff} bump {kick[0]:.2f} m/s by {kick[1]} stance {[x[:2] for x in stance]}: pick failed, hand forces {getattr(hands.grip_ctl, 'forces', None)}"
 assert data.xpos[b][2] > 0.5, f"box not lifted: z {data.xpos[b][2]:.2f}"
 

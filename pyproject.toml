@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robostage"
+version = "0.1.0"
+description = "Humanoid sim playground: swap robots, stages, controllers and skills; Claude orchestrates."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["mujoco", "numpy", "pillow", "onnxruntime", "anthropic"]
+
+[tool.setuptools]
+packages = ["robostage"]
+
+# Built-in plugins. Other packages add theirs under the same groups (see robostage/registry.py).
+[project.entry-points."robostage.robots"]
+g1 = "robostage.scene:attach_g1"
+
+[project.entry-points."robostage.stages"]
+kitchen = "robostage.kitchen:build"
+
+[project.entry-points."robostage.controllers"]
+sonic = "robostage.body:G1Body"
+
+[project.entry-points."robostage.navigators"]
+alpamayo = "robostage.nav:Navigator"
+
+[project.entry-points."robostage.skills"]
+grasp = "robostage.skills"
+
+[project.entry-points."robostage.orchestrators"]
+claude = "robostage.agent:run"

@@ -1,9 +1,9 @@
 """Claude plans, Alpamayo navigates, SONIC walks: a G1 humanoid doing a task in a RoboCasa kitchen.
 
     # terminal 1 (Alpamayo's own env, see README)
-    third_party/alpamayo2-edge-robotics/.venv/bin/python -m g1_kitchen.alpamayo_server MODEL_DIR
-    # terminal 2 (g1-kitchen env)
-    MUJOCO_GL=egl python -m g1_kitchen.agent "Go to the coffee machine." --layout 52 --style 3
+    third_party/alpamayo2-edge-robotics/.venv/bin/python -m robostage.alpamayo_server MODEL_DIR
+    # terminal 2 (robostage env)
+    MUJOCO_GL=egl python -m robostage.agent "Go to the coffee machine." --layout 52 --style 3
 
 Claude only sees the robot's head camera and calls robot tools; it never gets the kitchen map.
 Every tool runs on this machine against the MuJoCo simulation.

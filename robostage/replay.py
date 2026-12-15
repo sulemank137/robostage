@@ -2,7 +2,7 @@
 frame, so the run can be re-rendered from any camera (render_chase.py), plus each palm's measured
 contact force on the box (forces.npy, N, left/right) for the film's force readout.
 
-    MUJOCO_GL=egl python -m g1_kitchen.replay runs/c5_parcel --parcel 1.15,-0.95,1.5708 --start 2.4,-2.3,2.35
+    MUJOCO_GL=egl python -m robostage.replay runs/c5_parcel --parcel 1.15,-0.95,1.5708 --start 2.4,-2.3,2.35
 
 The replay is not bit-exact: ONNX Runtime's multithreaded kernels and Alpamayo on the GPU differ
 between processes, so a replay drifts (run p6: a 0.5 m walk moved 0.40 m instead of 0.46 m, and the

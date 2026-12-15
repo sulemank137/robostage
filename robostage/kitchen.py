@@ -56,7 +56,7 @@ def scene_option(walls=True) -> mujoco.MjvOption:
 
 
 TEX_CAP = 1024  # px; full RoboCasa textures (up to 2048x3072) do not fit next to Alpamayo in 8 GB
-TEX_CACHE = Path.home() / ".cache" / "g1_kitchen" / "tex"
+TEX_CACHE = Path.home() / ".cache" / "robostage" / "tex"
 
 
 def _shrink_textures(xml: str) -> str:

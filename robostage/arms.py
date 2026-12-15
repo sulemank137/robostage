@@ -6,7 +6,7 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
-from g1_kitchen.scene import g1_spec
+from robostage.scene import g1_spec
 
 ARM = {"left": slice(15, 22), "right": slice(22, 29)}  # joint indices (MuJoCo order, 0 = left hip pitch)
 # A mid-range arm pose the IK leans toward (mirrored: roll, yaw and wrist roll/yaw flip sign).

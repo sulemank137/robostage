@@ -2,8 +2,8 @@
 frame, the clear views of the robot (no counter or fridge in the way), a front three-quarter angle
 preferred, and one smooth camera path through the whole run (Viterbi over the candidates).
 
-    MUJOCO_GL=egl python -m g1_kitchen.render_chase runs/c5_parcel
-    MUJOCO_GL=egl python -m g1_kitchen.render_chase runs/p9_parcel --close 420-505,950-1020
+    MUJOCO_GL=egl python -m robostage.render_chase runs/c5_parcel
+    MUJOCO_GL=egl python -m robostage.render_chase runs/p9_parcel --close 420-505,950-1020
 
 --close also renders a fixed close-up on the box for each frame range (the grasp, the release) into
 <run>/close: front three-quarter, at grip height, from the first clear angle. --reveal a-b,c-d renders

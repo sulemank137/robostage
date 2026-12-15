@@ -5,7 +5,7 @@ asks for waypoints; this process keeps the episode's frames and picks the histor
 was trained with. Weights are NOT part of this repo: download them from Hugging Face
 (nvidia/Alpamayo2-Edge-Robotics, NVIDIA non-commercial licence).
 
-    third_party/alpamayo2-edge-robotics/.venv/bin/python -m g1_kitchen.alpamayo_server MODEL_DIR
+    third_party/alpamayo2-edge-robotics/.venv/bin/python -m robostage.alpamayo_server MODEL_DIR
 """
 import sys
 import time
@@ -14,7 +14,7 @@ from multiprocessing.connection import Listener
 from alpamayo2_edge_robotics.policy import WaypointPolicy
 from alpamayo2_edge_robotics.prompt import history_frame_indices
 
-from g1_kitchen.ipc import ADDRESS, AUTHKEY
+from robostage.ipc import ADDRESS, AUTHKEY
 
 
 def main(model_dir):

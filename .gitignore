@@ -8,3 +8,4 @@ third_party/
 *.mp4
 *.wav
 scripts_flat_test.py
+*.egg-info/

@@ -1,6 +1,6 @@
 """Cut a run directory (events.jsonl + frames/) into an mp4 with captions.
 
-    python -m g1_kitchen.compose runs/r1_coffee [runs/r2 ...] -o demo.mp4
+    python -m robostage.compose runs/r1_coffee [runs/r2 ...] -o demo.mp4
 
 Frames are 15 per simulated second, so the robot moves in real time. Claude's decisions take no
 simulated time, so each new Claude note freezes the frame for HOLD_S to make it readable.

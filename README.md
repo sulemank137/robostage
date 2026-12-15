@@ -1,4 +1,32 @@
-# G1 kitchen: Claude orchestrates, NVIDIA models do the work
+# RoboStage
+
+A humanoid simulation playground in MuJoCo. Robots, stages, controllers, navigators, skills and the
+orchestrator are plugins: install a package that declares them and RoboStage can use them.
+Claude orchestrates: it plans a task and hands each step to the model built for it.
+
+```bash
+python -m robostage.registry      # what is installed
+```
+
+```
+robots        g1 (robostage.scene:attach_g1)
+stages        kitchen (robostage.kitchen:build)
+controllers   sonic (robostage.body:G1Body)
+navigators    alpamayo (robostage.nav:Navigator)
+skills        grasp (robostage.skills)
+orchestrators claude (robostage.agent:run)
+```
+
+A plugin package adds its own entry points under the same groups in its `pyproject.toml`, for
+example `[project.entry-points."robostage.stages"]` / `dance_floor = "my_package.stage:build"`;
+`robostage.registry.load("stages", "dance_floor")` returns it.
+
+Planned, in this order: a [RoboJuDo](https://github.com/HansZ8/RoboJuDo) plugin (swap the humanoid;
+run BeyondMimic, ASAP, TWIST and ProtoMotions policies), a dance stage, a skill-building pipeline
+(motion clip -> retarget -> BeyondMimic training -> a new skill), and Claude calling any installed
+skill. Today the one stage is the kitchen below, with the G1.
+
+## The kitchen mission: Claude orchestrates, NVIDIA models do the work
 
 A Unitree G1 humanoid gets one sentence ("Two grocery delivery boxes were left on the kitchen
 floor. Bring both to the fridge and set them down side by side in front of it. Then go to the
@@ -40,8 +68,8 @@ RoboCasa's). `setup_env.sh` clones robosuite, RoboCasa and Alpamayo at the commi
 on:
 
 ```bash
-./setup_env.sh                                   # conda env g1-kitchen
-conda activate g1-kitchen
+./setup_env.sh                                   # conda env robostage
+conda activate robostage
 python -m robocasa.scripts.setup_macros
 python -m robocasa.scripts.download_kitchen_assets --type tex tex_generative fixtures_lw objs_lw
 
@@ -61,14 +89,14 @@ Claude: `ant auth login`, or set `ANTHROPIC_API_KEY`.
 
 ```bash
 # terminal 1
-third_party/alpamayo2-edge-robotics/.venv/bin/python -m g1_kitchen.alpamayo_server \
+third_party/alpamayo2-edge-robotics/.venv/bin/python -m robostage.alpamayo_server \
     third_party/alpamayo2-edge-robotics/.work/Alpamayo2-Edge-Robotics
 # terminal 2: the mission in the video (kitchen layout 52, style 3; x, y, yaw in the kitchen frame)
-MUJOCO_GL=egl python -m g1_kitchen.agent "Two grocery delivery boxes were left on the kitchen floor. \
+MUJOCO_GL=egl python -m robostage.agent "Two grocery delivery boxes were left on the kitchen floor. \
     Bring both to the fridge and set them down side by side in front of it. Then go to the coffee machine." \
     --parcel 1.85,-1.45,1.5708 --parcel 1.0,-3.3,0 --start=2.35,-3.3,2.0944 --out runs/mission
 # any task, any RoboCasa layout
-MUJOCO_GL=egl python -m g1_kitchen.agent "Go to the coffee machine." --layout 52 --style 3
+MUJOCO_GL=egl python -m robostage.agent "Go to the coffee machine." --layout 52 --style 3
 ```
 
 Each run writes `events.jsonl` (the plan, Claude's notes, every tool call with its plan step and
@@ -79,9 +107,9 @@ for each prediction) and `frames/` (`c*.jpg` live camera, `h*.jpg` head camera).
 To re-render a run from any camera, with Alpamayo's predicted path drawn on the floor:
 
 ```bash
-MUJOCO_GL=egl python -m g1_kitchen.render_chase runs/mission --size 960x600 \
+MUJOCO_GL=egl python -m robostage.render_chase runs/mission --size 960x600 \
     --close A-B,C-D --reveal E-F          # box close-ups and wide shots over these frame ranges
-python -m g1_kitchen.compose runs/mission -o run.mp4                # quick captioned cut
+python -m robostage.compose runs/mission -o run.mp4                # quick captioned cut
 ```
 
 The LinkedIn film was cut from those renders with a separate compositor that is not part of this
@@ -89,8 +117,8 @@ repository.
 
 ## The runs behind the video
 
-Six runs of the mission above, same start, on 12/15. Each failure led to the fix in the right
-column; the video is run m6.
+Seven runs of the mission above, same start, on 12/15. Each failure led to the fix in the right
+column; the video is run m6, and m7 re-ran the mission after the rename.
 
 | Run | What happened | Fix |
 |---|---|---|
@@ -100,19 +128,20 @@ column; the video is run m6.
 | m4 | the same bump, 0.54 m, box on its side | box centre of mass at 0.13 m (tips at 35 degrees instead of 20) |
 | m5 | the first pick worked; carrying that box out of the alcove, Claude lost the fridge and a counter knocked the box out of the hands (it stood, and Claude picked it up again) | localization line after every call |
 | m6 | both boxes upright, side by side 0.56 m apart in front of the fridge; Alpamayo stopped off target at the coffee machine and Claude lined the robot up with GEAR-SONIC. 25 Claude turns, 21 hand-offs (Alpamayo x2, GEAR-SONIC x15, grasp skill x4), 125 s simulated, $0.28 of Claude at list price | - |
+| m7 | after the rename to RoboStage, a knee touch in the squat knocked the first box Claude tried onto its side (0.8 m/s); the arms then stayed in the reach pose, the torso bent about 35 degrees, and Claude stopped and reported it. $0.11 | a failed pick now stands up and lowers the arms (`check_pick.py --fail-grip`). The knee touch itself is still open: it did not happen from m7's start pose on a flat floor |
 
 ## How it fits together
 
-- `g1_kitchen/kitchen.py` builds a RoboCasa kitchen env, takes its MJCF, removes the robosuite
+- `robostage/kitchen.py` builds a RoboCasa kitchen env, takes its MJCF, removes the robosuite
   robot and attaches SONIC's `g1_29dof.xml`. RoboCasa's collision geoms (group 0) are hidden in
   every render; textures are capped at 1024 px so the kitchen and Alpamayo share an 8 GB GPU.
-- `g1_kitchen/body.py` runs the SONIC planner + tracker loop from Alpamayo's evaluation code
+- `robostage/body.py` runs the SONIC planner + tracker loop from Alpamayo's evaluation code
   (`vlnce_eval.g1`) on the G1's slice of the kitchen state.
-- `g1_kitchen/nav.py` sends nav-camera frames to the Alpamayo server and follows the first four
+- `robostage/nav.py` sends nav-camera frames to the Alpamayo server and follows the first four
   moving segments of each prediction (NVIDIA's rule); a prediction with no movement is STOP.
 - The nav camera is the camera Alpamayo was trained with (level, 120 degrees, 0.88 m). Claude
   and the video use the G1 head camera pose from NVIDIA's D455 hand-eye calibration.
-- `g1_kitchen/agent.py` is a plain Messages API tool loop (adaptive thinking, prompt caching: each
+- `robostage/agent.py` is a plain Messages API tool loop (adaptive thinking, prompt caching: each
   turn re-sends the whole episode with its images). Every tool returns the new head-camera image
   plus the localization line, and Claude decides the next step from them. Without that line (run
   m5) Claude lost the fridge after backing a box out of an alcove, with the box blocking the lower
@@ -120,7 +149,7 @@ column; the video is run m6.
   `pick_up_box` takes the box most straight ahead within 1 m (2 m of distance per radian of
   bearing): at 0.5 m per radian, run m1 re-picked the box it had already set down 35 degrees to the
   right instead of the one Claude faced. Its 1 m reach leaves the walk up to a box to Alpamayo.
-- `g1_kitchen/skills.py` is the pick and place. Things that cost time to find out (sweeps run with
+- `robostage/skills.py` is the pick and place. Things that cost time to find out (sweeps run with
   `check_pick.py`, dates 12/14-12/15):
   - SONIC's squat (LocomotionMode 4) needs a zero `movement_direction`, or it walks off at about
     0.4 m/s (`body.Planner`). `Cmd.height` sets the squat's pelvis height.
@@ -170,7 +199,8 @@ column; the video is run m6.
   held; 0.2-0.5 m land within about 0.1 m while holding the box.
 - `check_pick.py` is the regression check on a flat floor: walk up, pick up, carry 1 m and a 90
   degree turn, put down upright. It prints the palm forces, the slip and tilt of the box in the
-  palms, and any bump before the grip (speed, which link, the stance).
+  palms, and any bump before the grip (speed, which link, the stance). `--fail-grip` makes the
+  grip fail and checks the robot ends standing with its arms back down.
 - `render_chase.py` re-renders a run from `states.npy` with a robot camera chosen offline (clear of
   counters, front three-quarter, one smooth path, pulled in front of anything the smoothing swung it
   through). Clearance rays start at the pelvis and at knee height, with the robot and the boxes
