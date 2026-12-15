@@ -96,6 +96,10 @@ MUJOCO_GL=egl python -m robostage.agent "Go to the coffee machine." --layout 52 
 What a run writes, how to re-render it from any camera, the seven runs behind the video and how the
 pieces fit together: [docs/kitchen_mission.md](docs/kitchen_mission.md).
 
+## Contributing
+
+Plugins, fixes for the open problems and new guards are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licences
 
 Nothing below is redistributed in this repository; each part is downloaded from its source under
