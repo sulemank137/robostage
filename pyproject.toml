@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "robostage"
 version = "0.1.0"
-description = "Humanoid sim playground: swap robots, stages, controllers and skills; Claude orchestrates."
+description = "Task harness for humanoid robots in MuJoCo: Claude plans and checks, faster models move the body. Robots, stages, controllers and skills are plugins."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
